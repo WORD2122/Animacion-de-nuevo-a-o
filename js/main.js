@@ -2,6 +2,7 @@
 const params = new URLSearchParams(window.location.search);
 const nombre = params.get("nombre");
 const mensajeCompartido = params.get("mensaje");
+const animacionCompartida = params.get("anim");
 const nameEl = document.getElementById("person-name");
 
 if (nombre && nameEl) {
@@ -32,9 +33,27 @@ tl.to("#intro-text", { opacity: 1, y: -5, duration: 1 })
   .to("#spark", { opacity: 1, scale: 1.4, duration: 0.4 })
   .to("#light-line", { width: "260px", duration: 1.2, ease: "power2.inOut" }, "-=0.2")
   .to("#spark", { opacity: 0, scale: 0.2, duration: 0.5 }, "-=0.2")
-  .to("#year-old", { opacity: 0.25, scale: 0.85, duration: 0.8 }, "-=0.5")
-  .to("#year-new", { opacity: 1, y: -8, scale: 1.05, duration: 1.2, ease: "back.out(1.4)" }, "-=0.6")
-  .to("#personal-message", { opacity: 1, y: -4, duration: 1 }, "-=0.4")
+  .to("#year-old", { opacity: 0.2, scale: 0.8, filter: "blur(3px)", duration: 0.8 }, "-=0.5")
+  .fromTo("#year-new", {
+    opacity: 0,
+    y: 35,
+    scale: 0.45,
+    rotationY: -100,
+    transformPerspective: 900
+  }, {
+    opacity: 1,
+    y: -8,
+    scale: 1,
+    rotationY: 0,
+    duration: 1.4,
+    ease: "back.out(1.7)"
+  }, "-=0.6")
+  .fromTo("#stars-container .star", { opacity: 0, scale: 0 }, {
+    opacity: 0.8,
+    scale: 1,
+    duration: 0.7,
+    stagger: 0.025
+  }, "-=1")
   .to("#footer-block", { opacity: 1, y: -4, duration: 0.9 }, "-=0.3")
   .fromTo("#recipient-section, #message-section", { opacity: 0, y: 24 }, {
     opacity: 1,
@@ -46,6 +65,7 @@ tl.to("#intro-text", { opacity: 1, y: -5, duration: 1 })
 // 4. Botón para repetir la animación
 document.getElementById("replay-btn").addEventListener("click", () => {
   tl.restart();
+  animarVistaPrevia();
 });
 
 // 5. Tus contactos (puedes añadir todos los que quieras)
@@ -77,6 +97,50 @@ const albumDisplay = document.getElementById("album-display");
 const photoGallery = document.getElementById("photo-gallery");
 const loadAlbumButton = document.getElementById("load-album-btn");
 const galleryTransitionButton = document.getElementById("gallery-transition-btn");
+const photoUploadInput = document.getElementById("photo-upload");
+const uploadPhotosButton = document.getElementById("upload-photos-btn");
+const uploadConfigMessage = document.getElementById("upload-config-message");
+const uploadStatus = document.getElementById("upload-status");
+const turnstileContainer = document.getElementById("turnstile-container");
+const supabaseConfig = window.SUPABASE_CONFIG || {};
+const supabaseBucket = (supabaseConfig.bucket || "feliz-2027-album").trim();
+const turnstileSiteKey = typeof supabaseConfig.turnstileSiteKey === "string"
+  ? supabaseConfig.turnstileSiteKey.trim()
+  : "";
+const maxUploadSize = 5 * 1024 * 1024;
+const fileExtensions = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif"
+};
+let supabaseProjectUrl = "";
+let supabaseConfigured = false;
+let turnstileToken = "";
+let turnstileWidgetId = null;
+
+try {
+  const configuredUrl = new URL(supabaseConfig.url);
+  if (
+    configuredUrl.protocol === "https:"
+    && typeof supabaseConfig.anonKey === "string"
+    && supabaseConfig.anonKey.trim()
+    && supabaseBucket
+    && turnstileSiteKey
+  ) {
+    supabaseProjectUrl = configuredUrl.origin;
+    supabaseConfigured = true;
+  }
+} catch (error) {
+  supabaseConfigured = false;
+}
+
+uploadPhotosButton.disabled = true;
+uploadConfigMessage.classList.toggle("hidden", supabaseConfigured);
+
+if (Array.from(animationSelect.options).some((option) => option.value === animacionCompartida)) {
+  animationSelect.value = animacionCompartida;
+}
 
 misContactos.forEach((c) => {
   const option = document.createElement("option");
@@ -119,10 +183,15 @@ function obtenerEnlacesAlbum() {
 
   const enlacesValidos = [];
   for (const enlace of enlaces) {
+    if (enlace.length > 300) {
+      albumError.classList.remove("hidden");
+      return null;
+    }
+
     try {
       const url = new URL(enlace);
-      if (!["http:", "https:"].includes(url.protocol) || !url.hostname) {
-        throw new Error("El enlace debe usar HTTP o HTTPS");
+      if (url.protocol !== "https:" || !url.hostname) {
+        throw new Error("El enlace debe usar HTTPS");
       }
       enlacesValidos.push(url.toString());
     } catch (error) {
@@ -135,7 +204,7 @@ function obtenerEnlacesAlbum() {
   return [...new Set(enlacesValidos)];
 }
 
-function construirEnlace(persona, enlacesAlbum, mensaje, grupo) {
+function construirEnlace(persona, enlacesAlbum, mensaje, grupo, animacion) {
   const url = new URL(window.location.href);
   url.search = "";
   url.hash = "";
@@ -145,6 +214,7 @@ function construirEnlace(persona, enlacesAlbum, mensaje, grupo) {
     url.searchParams.set("mensaje", mensaje);
   }
   url.searchParams.set("grupo", grupo);
+  url.searchParams.set("anim", animacion);
   return url.toString();
 }
 
@@ -155,7 +225,13 @@ function actualizarVistaPrevia() {
   }
   const mensaje = messageInput.value.trim();
   const enlacesAlbum = obtenerEnlacesAlbum();
-  const enlace = construirEnlace(persona, enlacesAlbum || [], mensaje, groupSelect.value);
+  const enlace = construirEnlace(
+    persona,
+    enlacesAlbum || [],
+    mensaje,
+    groupSelect.value,
+    animationSelect.value
+  );
 
   nameEl.textContent = persona;
   if (mensajeCompartido !== null || mensajePersonalizado) {
@@ -282,6 +358,145 @@ function cambiarEpocaDelAlbum() {
   }
 }
 
+function mostrarEstadoCarga(mensaje, error = false) {
+  uploadStatus.textContent = mensaje;
+  uploadStatus.classList.toggle("hidden", !mensaje);
+  uploadStatus.classList.toggle("text-red-300", error);
+  uploadStatus.classList.toggle("text-[#F4D35E]", !error);
+}
+
+function inicializarTurnstile() {
+  if (!supabaseConfigured) {
+    return;
+  }
+
+  const script = document.createElement("script");
+  script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  script.async = true;
+  script.defer = true;
+  script.addEventListener("load", () => {
+    if (!window.turnstile) {
+      mostrarEstadoCarga("No se pudo iniciar la verificación de seguridad.", true);
+      return;
+    }
+
+    try {
+      turnstileWidgetId = window.turnstile.render(turnstileContainer, {
+        sitekey: turnstileSiteKey,
+        action: "upload_photo",
+        callback: (token) => {
+          turnstileToken = token;
+          uploadPhotosButton.disabled = false;
+          mostrarEstadoCarga("");
+        },
+        "expired-callback": () => {
+          turnstileToken = "";
+          uploadPhotosButton.disabled = true;
+        },
+        "error-callback": () => {
+          turnstileToken = "";
+          uploadPhotosButton.disabled = true;
+          mostrarEstadoCarga("No se pudo verificar el CAPTCHA. Inténtalo otra vez.", true);
+        }
+      });
+    } catch (error) {
+      mostrarEstadoCarga("No se pudo iniciar la verificación de seguridad.", true);
+    }
+  });
+  script.addEventListener("error", () => {
+    mostrarEstadoCarga("No se pudo cargar Cloudflare Turnstile.", true);
+  });
+  document.head.appendChild(script);
+}
+
+async function subirFotos(files) {
+  const formData = new FormData();
+  files.forEach((file) => formData.append("images", file, file.name));
+  formData.append("turnstileToken", turnstileToken);
+
+  const response = await fetch(`${supabaseProjectUrl}/functions/v1/upload-photo`, {
+    method: "POST",
+    headers: {
+      apikey: supabaseConfig.anonKey,
+      Authorization: `Bearer ${supabaseConfig.anonKey}`
+    },
+    body: formData
+  });
+
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    throw new Error("Supabase devolvió una respuesta inválida.");
+  }
+
+  if (!response.ok) {
+    throw new Error(result.error || `Falló la carga (HTTP ${response.status}).`);
+  }
+  if (!Array.isArray(result.urls) || result.urls.length !== files.length) {
+    throw new Error("La respuesta de Supabase no incluyó todas las fotos.");
+  }
+  return result.urls;
+}
+
+async function procesarCargaFotos() {
+  const files = Array.from(photoUploadInput.files || []);
+  if (files.length === 0) {
+    mostrarEstadoCarga("Selecciona una o más fotos primero.", true);
+    return;
+  }
+  if (files.length > 10) {
+    mostrarEstadoCarga("Puedes subir hasta 10 fotos por envío.", true);
+    return;
+  }
+  if (!turnstileToken) {
+    mostrarEstadoCarga("Completa la verificación de seguridad antes de subir.", true);
+    return;
+  }
+
+  let totalSize = 0;
+  for (const file of files) {
+    if (!Object.prototype.hasOwnProperty.call(fileExtensions, file.type)) {
+      mostrarEstadoCarga(`"${file.name}" no es JPG, PNG, WebP ni GIF.`, true);
+      return;
+    }
+    if (file.size > maxUploadSize) {
+      mostrarEstadoCarga(`"${file.name}" supera el máximo de 5 MB.`, true);
+      return;
+    }
+    totalSize += file.size;
+  }
+  if (totalSize > maxUploadSize) {
+    mostrarEstadoCarga("El conjunto de fotos supera el máximo de 5 MB por envío.", true);
+    return;
+  }
+
+  uploadPhotosButton.disabled = true;
+  mostrarEstadoCarga("Analizando las fotos y subiéndolas si son seguras…");
+  try {
+    const urls = await subirFotos(files);
+    const enlacesActuales = albumInput.value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
+    albumInput.value = [...new Set([...enlacesActuales, ...urls])].join("\n");
+    albumInput.dispatchEvent(new Event("input", { bubbles: true }));
+
+    const enlacesAlbum = obtenerEnlacesAlbum();
+    if (enlacesAlbum === null) {
+      throw new Error("Las fotos se subieron, pero no se pudieron añadir al álbum.");
+    }
+    cargarAlbum(enlacesAlbum);
+    photoUploadInput.value = "";
+    mostrarEstadoCarga(`Se subieron ${urls.length} foto(s) aprobadas.`);
+  } catch (error) {
+    mostrarEstadoCarga(error.message, true);
+  } finally {
+    turnstileToken = "";
+    if (window.turnstile && turnstileWidgetId !== null) {
+      window.turnstile.reset(turnstileWidgetId);
+    }
+    uploadPhotosButton.disabled = true;
+  }
+}
+
 async function copiarTexto(texto) {
   if (navigator.clipboard && window.isSecureContext) {
     await navigator.clipboard.writeText(texto);
@@ -322,39 +537,78 @@ async function copiarYMostrar(texto) {
 }
 
 function animarVistaPrevia() {
-  gsap.killTweensOf(messageInput);
-  gsap.set(messageInput, { clearProps: "all" });
+  const objetivos = [messageInput, personalMessage];
+  gsap.killTweensOf(objetivos);
+  gsap.set(objetivos, { clearProps: "all" });
 
   const animaciones = {
-    destello: () => gsap.fromTo(messageInput,
+    destello: () => gsap.fromTo(objetivos,
       { opacity: 0, scale: 0.82, filter: "blur(8px)" },
       { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.8, ease: "power2.out" }
     ),
-    rebote: () => gsap.fromTo(messageInput,
+    rebote: () => gsap.fromTo(objetivos,
       { opacity: 0, y: -48 },
       { opacity: 1, y: 0, duration: 1, ease: "bounce.out" }
     ),
-    giro: () => gsap.fromTo(messageInput,
+    giro: () => gsap.fromTo(objetivos,
       { opacity: 0, rotationY: 90, transformPerspective: 700 },
       { opacity: 1, rotationY: 0, duration: 0.9, ease: "back.out(1.7)" }
     ),
-    deslizar: () => gsap.fromTo(messageInput,
+    deslizar: () => gsap.fromTo(objetivos,
       { opacity: 0, x: -90 },
       { opacity: 1, x: 0, duration: 0.8, ease: "power3.out" }
     ),
-    pulso: () => gsap.fromTo(messageInput,
+    pulso: () => gsap.timeline()
+      .fromTo(objetivos,
       { opacity: 0, scale: 0.65 },
       {
         opacity: 1,
         scale: 1.08,
         duration: 0.8,
         ease: "elastic.out(1, 0.45)",
-        onComplete: () => gsap.set(messageInput, { scale: 1 })
+        onComplete: () => gsap.set(objetivos, { scale: 1 })
       }
+      ),
+    zoom: () => gsap.fromTo(objetivos,
+      { opacity: 0, scale: 0.2, rotation: -12 },
+      { opacity: 1, scale: 1, rotation: 0, duration: 0.9, ease: "back.out(2)" }
+    ),
+    caida: () => gsap.fromTo(objetivos,
+      { opacity: 0, y: -110, rotation: 8 },
+      { opacity: 1, y: 0, rotation: 0, duration: 1.2, ease: "bounce.out" }
+    ),
+    voltereta: () => gsap.fromTo(objetivos,
+      { opacity: 0, rotationX: -180, transformPerspective: 800 },
+      { opacity: 1, rotationX: 0, duration: 1.1, ease: "back.out(1.6)" }
+    ),
+    sacudida: () => gsap.timeline()
+      .fromTo(objetivos, { opacity: 0, scale: 0.94 }, {
+        opacity: 1,
+        scale: 1,
+        duration: 0.25,
+        ease: "power1.out"
+      })
+      .to(objetivos, { x: -16, duration: 0.07 })
+      .to(objetivos, { x: 16, duration: 0.07 })
+      .to(objetivos, { x: -9, duration: 0.07 })
+      .to(objetivos, { x: 9, duration: 0.07 })
+      .to(objetivos, { x: 0, duration: 0.08 }),
+    latido: () => gsap.timeline()
+      .fromTo(objetivos, { opacity: 0, scale: 0.72 }, {
+        opacity: 1,
+        scale: 1,
+        duration: 0.3,
+        ease: "power2.out"
+      })
+      .to(objetivos, { scale: 1.12, duration: 0.22, ease: "power1.out" })
+      .to(objetivos, { scale: 1, duration: 0.3, ease: "power1.inOut" }),
+    dorado: () => gsap.fromTo(objetivos,
+      { opacity: 0, scale: 0.9, filter: "brightness(3) blur(5px)" },
+      { opacity: 1, scale: 1, filter: "brightness(1) blur(0px)", duration: 1.1, ease: "power2.out" }
     )
   };
 
-  animaciones[animationSelect.value]();
+  (animaciones[animationSelect.value] || animaciones.destello)();
 }
 
 // Detectar automáticamente el grupo al escribir un nombre de tu lista
@@ -386,8 +640,12 @@ loadAlbumButton.addEventListener("click", () => {
   cargarAlbum(enlacesAlbum);
 });
 galleryTransitionButton.addEventListener("click", cambiarEpocaDelAlbum);
+uploadPhotosButton.addEventListener("click", procesarCargaFotos);
 
-animationSelect.addEventListener("change", animarVistaPrevia);
+animationSelect.addEventListener("change", () => {
+  actualizarVistaPrevia();
+  animarVistaPrevia();
+});
 document.getElementById("replay-preview-btn").addEventListener("click", animarVistaPrevia);
 
 messageInput.addEventListener("input", () => {
@@ -398,6 +656,7 @@ messageInput.addEventListener("input", () => {
 
 actualizarVistaPrevia();
 animarVistaPrevia();
+inicializarTurnstile();
 const enlacesAlbumIniciales = obtenerEnlacesAlbum();
 if (enlacesAlbumIniciales) {
   cargarAlbum(enlacesAlbumIniciales);
@@ -419,7 +678,13 @@ document.getElementById("share-btn").addEventListener("click", async () => {
   }
 
   cargarAlbum(enlacesAlbum);
-  const enlacePersonalizado = construirEnlace(persona, enlacesAlbum, mensaje, groupSelect.value);
+  const enlacePersonalizado = construirEnlace(
+    persona,
+    enlacesAlbum,
+    mensaje,
+    groupSelect.value,
+    animationSelect.value
+  );
 
   const textoFinal = `${mensaje}\n${enlacePersonalizado}`;
 

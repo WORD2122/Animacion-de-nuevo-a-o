@@ -38,6 +38,14 @@
       Gracias por ser parte de este año, <span id="person-name" class="text-[#F4D35E] font-medium">amigo/a</span>.
     </p>
 
+    <section id="album-display" class="mt-6 w-full rounded-2xl border border-[#F4D35E]/20 bg-white/5 p-4 text-left hidden" aria-labelledby="album-heading">
+      <h2 id="album-heading" class="text-xs uppercase tracking-widest text-[#F4D35E] mb-2">Álbum de recuerdos</h2>
+      <button id="gallery-transition-btn" class="mb-3 w-full rounded-lg bg-[#F4D35E]/15 px-3 py-2 text-sm text-[#F4D35E] hover:bg-[#F4D35E]/25 transition-colors cursor-pointer">
+        Dar paso a 2027 ✨
+      </button>
+      <div id="photo-gallery" class="relative grid grid-cols-2 gap-3 sm:grid-cols-3" role="list"></div>
+    </section>
+
     <!-- Escena 4: Firma y botón repetir -->
     <div id="footer-block" class="mt-10 opacity-0 flex flex-col items-center gap-5">
       <p class="text-xs uppercase tracking-[0.3em] text-[#F4D35E]/75">
@@ -47,7 +55,11 @@
         Repetir introducción
       </button>
     </div>
-    <div id="sender-panel" class="mt-10 mb-8 flex flex-col gap-5 w-full max-w-sm text-left">
+    <section id="sender-panel" class="mt-10 mb-8 flex flex-col gap-5 w-full max-w-sm text-left" aria-labelledby="sender-heading">
+      <header class="text-center">
+        <h2 id="sender-heading" class="text-lg font-medium text-[#F4D35E]">Enviar otra felicitación</h2>
+        <p class="mt-1 text-xs leading-relaxed text-[#FAF9F6]/60">El mensaje de arriba es el que recibiste. Usa este apartado para personalizar uno para otra persona.</p>
+      </header>
       <section id="recipient-section" class="p-5 rounded-2xl bg-white/5 border border-[#F4D35E]/20">
         <h2 class="text-sm uppercase tracking-widest text-[#F4D35E] mb-3 font-medium">
           1. Elige a quién felicitar
@@ -77,11 +89,29 @@
           placeholder="https://...&#10;https://..."
           class="w-full resize-y rounded-lg bg-[#0B132B] border border-[#F4D35E]/40 px-3 py-2 text-[#FAF9F6] text-sm focus:outline-none focus:border-[#F4D35E]"
         ></textarea>
-        <p class="mt-1 text-xs text-[#FAF9F6]/50">Acepta enlaces públicos de cualquier sitio. Las fotos directas se muestran; otros enlaces se pueden abrir desde el álbum.</p>
-        <p id="album-error" class="mt-1 text-xs text-red-300 hidden" role="alert">Cada línea debe ser un enlace web válido que empiece con http:// o https://.</p>
+        <p class="mt-1 text-xs text-[#FAF9F6]/50">Acepta enlaces HTTPS públicos, uno por línea y máximo 300 caracteres. Los enlaces externos no pasan por el filtro de contenido.</p>
+        <p id="album-error" class="mt-1 text-xs text-red-300 hidden" role="alert">Cada línea debe ser un enlace HTTPS válido de máximo 300 caracteres.</p>
         <button id="load-album-btn" class="mt-3 w-full py-2 rounded-lg border border-[#F4D35E]/40 text-xs uppercase tracking-widest text-[#F4D35E] hover:bg-[#F4D35E]/10 transition-colors cursor-pointer">
           Cargar álbum
         </button>
+
+        <label for="photo-upload" class="mt-4 block text-xs text-[#FAF9F6]/70">O sube fotos directamente:</label>
+        <input
+          id="photo-upload"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          multiple
+          class="mt-2 w-full text-xs text-[#FAF9F6]/70 file:mr-3 file:rounded-lg file:border-0 file:bg-[#F4D35E] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#0B132B]"
+        >
+        <p class="mt-1 text-xs text-[#FAF9F6]/50">Hasta 10 fotos JPG, PNG, WebP o GIF; máximo 5 MB en total. SafeSearch revisa las fotos antes de publicarlas. Los enlaces externos no se moderan.</p>
+        <div id="turnstile-container" class="mt-3"></div>
+        <button id="upload-photos-btn" class="mt-3 w-full rounded-lg bg-[#F4D35E] px-3 py-2 text-sm font-semibold text-[#0B132B] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+          Subir fotos a Supabase
+        </button>
+        <p id="upload-config-message" class="mt-2 text-xs text-amber-200 hidden" role="status">
+          Configura Supabase y Turnstile en js/supabase-config.js, aplica supabase/setup.sql y despliega la función de revisión para activar las subidas.
+        </p>
+        <p id="upload-status" class="mt-2 text-xs text-[#F4D35E] hidden" role="status" aria-live="polite"></p>
       </section>
 
       <section id="message-section" class="p-5 rounded-2xl bg-white/5 border border-[#F4D35E]/20">
@@ -92,13 +122,6 @@
         <textarea id="message-input" rows="4" class="w-full resize-y rounded-lg border border-[#F4D35E]/30 bg-[#0B132B]/70 p-3 text-base leading-relaxed text-[#FAF9F6] focus:outline-none focus:border-[#F4D35E]"></textarea>
         <p id="message-error" class="mt-1 text-xs text-red-300 hidden" role="alert">Escribe un mensaje antes de compartir.</p>
         <a id="link-preview" class="mt-2 block break-all text-xs text-[#F4D35E]/80 underline" target="_blank" rel="noopener noreferrer"></a>
-        <section id="album-display" class="mt-5 hidden" aria-labelledby="album-heading">
-          <h3 id="album-heading" class="text-xs uppercase tracking-widest text-[#F4D35E] mb-2">Álbum de recuerdos</h3>
-          <button id="gallery-transition-btn" class="mb-3 w-full rounded-lg bg-[#F4D35E]/15 px-3 py-2 text-sm text-[#F4D35E] hover:bg-[#F4D35E]/25 transition-colors cursor-pointer">
-            Dar paso a 2027 ✨
-          </button>
-          <div id="photo-gallery" class="relative grid grid-cols-2 gap-3 sm:grid-cols-3" role="list"></div>
-        </section>
 
         <label for="animation-select" class="block text-xs text-[#FAF9F6]/70 mt-4 mb-1">Animación del mensaje:</label>
         <select id="animation-select" class="w-full px-3 py-2 rounded-lg bg-[#0B132B] border border-[#F4D35E]/40 text-[#FAF9F6] text-sm focus:outline-none focus:border-[#F4D35E]">
@@ -107,6 +130,12 @@
           <option value="giro">3. Giro</option>
           <option value="deslizar">4. Deslizar</option>
           <option value="pulso">5. Pulso</option>
+          <option value="zoom">6. Zoom</option>
+          <option value="caida">7. Caída</option>
+          <option value="voltereta">8. Voltereta</option>
+          <option value="sacudida">9. Sacudida</option>
+          <option value="latido">10. Latido</option>
+          <option value="dorado">11. Destello dorado</option>
         </select>
 
         <button id="replay-preview-btn" class="mt-3 w-full py-2 rounded-lg border border-[#F4D35E]/40 text-xs uppercase tracking-widest text-[#F4D35E] hover:bg-[#F4D35E]/10 transition-colors cursor-pointer">
@@ -120,12 +149,13 @@
           ¡Mensaje copiado! Solo pégalo en tu chat.
         </p>
       </section>
-    </div>
+    </section>
   </main>
 
   <!-- Librería GSAP instalada en node_modules -->
  <!-- Librería GSAP mediante CDN -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="./js/supabase-config.js"></script>
   <!-- Lógica de animación -->
   <script src="./js/main.js"></script>
 </body>
