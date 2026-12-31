@@ -72,8 +72,11 @@ const personalMessage = document.getElementById("personal-message");
 const linkPreview = document.getElementById("link-preview");
 const animationSelect = document.getElementById("animation-select");
 const albumInput = document.getElementById("album-input");
-const albumLink = document.getElementById("album-link");
 const albumError = document.getElementById("album-error");
+const albumDisplay = document.getElementById("album-display");
+const photoGallery = document.getElementById("photo-gallery");
+const loadAlbumButton = document.getElementById("load-album-btn");
+const galleryTransitionButton = document.getElementById("gallery-transition-btn");
 
 misContactos.forEach((c) => {
   const option = document.createElement("option");
@@ -85,7 +88,10 @@ if (nombre) {
   contactInput.value = nombre;
 }
 
-albumInput.value = params.get("album") || "";
+const fotosCompartidas = params.getAll("foto");
+albumInput.value = (fotosCompartidas.length > 0 ? fotosCompartidas : [params.get("album") || ""])
+  .filter(Boolean)
+  .join("\n");
 const contactoInicial = misContactos.find(
   (contacto) => contacto.nombre.toLowerCase() === contactInput.value.trim().toLowerCase()
 );
@@ -104,35 +110,37 @@ if (mensajeCompartido !== null) {
   messageInput.value = mensajeCompartido;
 }
 
-function obtenerEnlaceAlbum() {
-  const enlace = albumInput.value.trim();
-  if (!enlace) {
+function obtenerEnlacesAlbum() {
+  const enlaces = albumInput.value.split(/\r?\n/).map((enlace) => enlace.trim()).filter(Boolean);
+  if (enlaces.length === 0) {
     albumError.classList.add("hidden");
-    return "";
+    return [];
   }
 
-  try {
-    const url = new URL(enlace);
-    const dominiosPermitidos = ["photos.app.goo.gl", "photos.google.com"];
-    if (url.protocol !== "https:" || !dominiosPermitidos.includes(url.hostname)) {
-      throw new Error("Enlace de Google Fotos inválido");
+  const enlacesValidos = [];
+  for (const enlace of enlaces) {
+    try {
+      const url = new URL(enlace);
+      if (!["http:", "https:"].includes(url.protocol) || !url.hostname) {
+        throw new Error("El enlace debe usar HTTP o HTTPS");
+      }
+      enlacesValidos.push(url.toString());
+    } catch (error) {
+      albumError.classList.remove("hidden");
+      return null;
     }
-    albumError.classList.add("hidden");
-    return url.toString();
-  } catch (error) {
-    albumError.classList.remove("hidden");
-    return null;
   }
+
+  albumError.classList.add("hidden");
+  return [...new Set(enlacesValidos)];
 }
 
-function construirEnlace(persona, enlaceAlbum, mensaje, grupo) {
+function construirEnlace(persona, enlacesAlbum, mensaje, grupo) {
   const url = new URL(window.location.href);
   url.search = "";
   url.hash = "";
   url.searchParams.set("nombre", persona);
-  if (enlaceAlbum) {
-    url.searchParams.set("album", enlaceAlbum);
-  }
+  enlacesAlbum.forEach((enlace) => url.searchParams.append("foto", enlace));
   if (mensaje) {
     url.searchParams.set("mensaje", mensaje);
   }
@@ -146,8 +154,8 @@ function actualizarVistaPrevia() {
     messageInput.value = plantillas[groupSelect.value](persona);
   }
   const mensaje = messageInput.value.trim();
-  const enlaceAlbum = obtenerEnlaceAlbum();
-  const enlace = construirEnlace(persona, enlaceAlbum || "", mensaje, groupSelect.value);
+  const enlacesAlbum = obtenerEnlacesAlbum();
+  const enlace = construirEnlace(persona, enlacesAlbum || [], mensaje, groupSelect.value);
 
   nameEl.textContent = persona;
   if (mensajeCompartido !== null || mensajePersonalizado) {
@@ -155,13 +163,122 @@ function actualizarVistaPrevia() {
   }
   linkPreview.href = enlace;
   linkPreview.textContent = `Ver felicitación para ${persona}`;
+}
 
-  if (enlaceAlbum) {
-    albumLink.href = enlaceAlbum;
-    albumLink.classList.remove("hidden");
-  } else {
-    albumLink.removeAttribute("href");
-    albumLink.classList.add("hidden");
+function crearTarjetaAlbum(enlace, index) {
+  const tarjeta = document.createElement("article");
+  tarjeta.className = "album-card overflow-hidden rounded-xl border border-[#F4D35E]/20 bg-white/5";
+  tarjeta.setAttribute("role", "listitem");
+
+  const enlaceVisual = document.createElement("a");
+  enlaceVisual.href = enlace;
+  enlaceVisual.target = "_blank";
+  enlaceVisual.rel = "noopener noreferrer";
+  enlaceVisual.className = "block";
+
+  const visual = document.createElement("div");
+  visual.className = "album-visual relative aspect-[4/3] overflow-hidden bg-[#0B132B]";
+
+  const imagen = document.createElement("img");
+  imagen.src = enlace;
+  imagen.alt = `Recuerdo ${index + 1} de 2026`;
+  imagen.loading = "lazy";
+  imagen.decoding = "async";
+  imagen.className = "h-full w-full object-cover";
+  imagen.addEventListener("error", () => {
+    visual.replaceChildren();
+    const fallback = document.createElement("span");
+    fallback.className = "flex h-full min-h-24 items-center justify-center px-3 text-center text-xs text-[#F4D35E]";
+    fallback.textContent = `Abrir enlace ${new URL(enlace).hostname}`;
+    visual.appendChild(fallback);
+  }, { once: true });
+  visual.appendChild(imagen);
+  enlaceVisual.appendChild(visual);
+  tarjeta.appendChild(enlaceVisual);
+
+  const pie = document.createElement("p");
+  pie.className = "album-caption px-2 py-2 text-xs text-[#FAF9F6]/80";
+  pie.textContent = `Recuerdo ${index + 1} · 2026`;
+  tarjeta.appendChild(pie);
+  return tarjeta;
+}
+
+function cargarAlbum(enlaces) {
+  photoGallery.replaceChildren();
+  albumDisplay.classList.toggle("hidden", enlaces.length === 0);
+  if (enlaces.length === 0) {
+    return;
+  }
+
+  galleryTransitionButton.dataset.mode = "2026";
+  galleryTransitionButton.textContent = "Dar paso a 2027 ✨";
+  enlaces.forEach((enlace, index) => {
+    photoGallery.appendChild(crearTarjetaAlbum(enlace, index));
+  });
+  const tarjetas = photoGallery.querySelectorAll(".album-card");
+  gsap.set(photoGallery.querySelectorAll(".album-visual"), {
+    filter: "grayscale(1) saturate(0.65)"
+  });
+  gsap.fromTo(tarjetas, { opacity: 0, y: 18 }, {
+    opacity: 1,
+    y: 0,
+    duration: 0.6,
+    stagger: 0.08,
+    ease: "power2.out"
+  });
+}
+
+function lanzarConfeti() {
+  const capa = document.createElement("div");
+  capa.className = "pointer-events-none absolute inset-0 overflow-hidden";
+  photoGallery.appendChild(capa);
+
+  const colores = ["#F4D35E", "#FAF9F6", "#5BC0BE", "#EE964B"];
+  const piezas = Array.from({ length: 24 }, () => {
+    const pieza = document.createElement("span");
+    pieza.className = "absolute block h-2 w-2 rounded-sm";
+    pieza.style.left = `${Math.random() * 100}%`;
+    pieza.style.top = `${Math.random() * 20}%`;
+    pieza.style.backgroundColor = colores[Math.floor(Math.random() * colores.length)];
+    capa.appendChild(pieza);
+    return pieza;
+  });
+
+  gsap.fromTo(piezas, { y: -12, opacity: 0, rotation: 0 }, {
+    y: () => 90 + Math.random() * 100,
+    x: () => Math.random() * 60 - 30,
+    opacity: 0,
+    rotation: () => Math.random() * 360,
+    duration: 1.5,
+    stagger: 0.025,
+    ease: "power1.out",
+    onComplete: () => capa.remove()
+  });
+}
+
+function cambiarEpocaDelAlbum() {
+  const festejando = galleryTransitionButton.dataset.mode !== "2027";
+  galleryTransitionButton.dataset.mode = festejando ? "2027" : "2026";
+  galleryTransitionButton.textContent = festejando
+    ? "Volver a la nostalgia de 2026"
+    : "Dar paso a 2027 ✨";
+
+  const visuales = photoGallery.querySelectorAll(".album-visual");
+  gsap.to(visuales, {
+    filter: festejando ? "grayscale(0) saturate(1.2)" : "grayscale(1) saturate(0.65)",
+    scale: festejando ? 1.03 : 1,
+    duration: 1,
+    stagger: 0.08,
+    ease: "power2.inOut"
+  });
+  photoGallery.querySelectorAll(".album-caption").forEach((caption, index) => {
+    caption.textContent = festejando
+      ? `¡Bienvenido 2027! · Recuerdo ${index + 1}`
+      : `Recuerdo ${index + 1} · 2026`;
+  });
+
+  if (festejando) {
+    lanzarConfeti();
   }
 }
 
@@ -258,6 +375,17 @@ groupSelect.addEventListener("change", () => {
 });
 
 albumInput.addEventListener("input", actualizarVistaPrevia);
+loadAlbumButton.addEventListener("click", () => {
+  const enlacesAlbum = obtenerEnlacesAlbum();
+  if (enlacesAlbum === null) {
+    return;
+  }
+
+  albumInput.value = enlacesAlbum.join("\n");
+  actualizarVistaPrevia();
+  cargarAlbum(enlacesAlbum);
+});
+galleryTransitionButton.addEventListener("click", cambiarEpocaDelAlbum);
 
 animationSelect.addEventListener("change", animarVistaPrevia);
 document.getElementById("replay-preview-btn").addEventListener("click", animarVistaPrevia);
@@ -270,6 +398,10 @@ messageInput.addEventListener("input", () => {
 
 actualizarVistaPrevia();
 animarVistaPrevia();
+const enlacesAlbumIniciales = obtenerEnlacesAlbum();
+if (enlacesAlbumIniciales) {
+  cargarAlbum(enlacesAlbumIniciales);
+}
 
 // Botón para compartir o copiar el mensaje con el enlace personalizado
 document.getElementById("share-btn").addEventListener("click", async () => {
@@ -281,12 +413,13 @@ document.getElementById("share-btn").addEventListener("click", async () => {
     return;
   }
 
-  const enlaceAlbum = obtenerEnlaceAlbum();
-  if (enlaceAlbum === null) {
+  const enlacesAlbum = obtenerEnlacesAlbum();
+  if (enlacesAlbum === null) {
     return;
   }
 
-  const enlacePersonalizado = construirEnlace(persona, enlaceAlbum, mensaje, groupSelect.value);
+  cargarAlbum(enlacesAlbum);
+  const enlacePersonalizado = construirEnlace(persona, enlacesAlbum, mensaje, groupSelect.value);
 
   const textoFinal = `${mensaje}\n${enlacePersonalizado}`;
 

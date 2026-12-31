@@ -9,3 +9,7 @@
 .star {
   animation: twinkle 3s infinite ease-in-out;
 }
+
+.album-visual {
+  filter: grayscale(1) saturate(0.65);
+}
