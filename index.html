@@ -1,11 +1,88 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FELIZ AÑO</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>El Hilo de Luz — Feliz 2027</title>
+  <link rel="stylesheet" href="./css/output.css">
 </head>
-<body>
-    
+<body class="bg-[#0B132B] text-[#FAF9F6] min-h-screen flex items-center justify-center overflow-hidden relative font-sans">
+
+  <!-- Estrellas sutiles de fondo -->
+  <div id="stars-container" class="absolute inset-0 pointer-events-none"></div>
+
+  <!-- Contenedor principal centrado -->
+  <main class="relative z-10 text-center px-6 max-w-lg w-full flex flex-col items-center">
+
+    <!-- Escena 1: 2026 -->
+    <p id="intro-text" class="text-sm uppercase tracking-[0.25em] text-[#F4D35E]/80 opacity-0 mb-2">
+      Un año de caminos compartidos
+    </p>
+    <div id="year-old" class="text-5xl font-light text-[#FAF9F6]/60 opacity-0 tracking-widest">
+      2026
+    </div>
+
+    <!-- Chispa / Hilo de luz -->
+    <div class="relative w-full h-12 flex items-center justify-center my-4">
+      <div id="light-line" class="h-[2px] w-0 bg-gradient-to-r from-transparent via-[#F4D35E] to-transparent shadow-[0_0_15px_#F4D35E]"></div>
+      <div id="spark" class="w-3 h-3 rounded-full bg-[#F4D35E] shadow-[0_0_20px_6px_rgba(244,211,94,0.8)] absolute opacity-0"></div>
+    </div>
+
+    <!-- Escena 2: 2027 -->
+    <h1 id="year-new" class="text-7xl md:text-8xl font-bold text-[#F4D35E] opacity-0 tracking-wider drop-shadow-[0_0_25px_rgba(244,211,94,0.35)]">
+      2027
+    </h1>
+
+    <!-- Escena 3: Mensaje personalizable -->
+    <p id="personal-message" class="mt-6 text-xl md:text-2xl font-light leading-relaxed opacity-0 text-[#FAF9F6]">
+      Gracias por ser parte de este año, <span id="person-name" class="text-[#F4D35E] font-medium">amigo/a</span>.
+    </p>
+
+    <!-- Escena 4: Firma y botón repetir -->
+    <div id="footer-block" class="mt-10 opacity-0 flex flex-col items-center gap-5">
+      <p class="text-xs uppercase tracking-[0.3em] text-[#F4D35E]/75">
+        Feliz Año Nuevo — [Tu Nombre]
+      </p>
+      <button id="replay-btn" class="px-5 py-2 rounded-full border border-[#F4D35E]/40 text-xs uppercase tracking-widest text-[#F4D35E] hover:bg-[#F4D35E] hover:text-[#0B132B] transition-colors cursor-pointer">
+        Ver de nuevo
+      </button>
+    </div>
+<!-- Panel para ti (se oculta automáticamente cuando alguien abre su enlace personalizado) -->
+<section id="sender-panel" class="mt-10 p-5 rounded-2xl bg-white/5 border border-[#F4D35E]/20 w-full max-w-sm text-left">
+  <h2 class="text-sm uppercase tracking-widest text-[#F4D35E] mb-3 font-medium">
+    Preparar felicitación
+  </h2>
+
+  <label for="contact-select" class="block text-xs text-[#FAF9F6]/70 mb-1">Elige un contacto o escribe su nombre:</label>
+  <input
+    id="contact-input"
+    list="contacts-list"
+    type="text"
+    placeholder="Ej: Marta"
+    class="w-full px-3 py-2 rounded-lg bg-[#0B132B] border border-[#F4D35E]/40 text-[#FAF9F6] text-sm focus:outline-none focus:border-[#F4D35E]"
+  >
+  <datalist id="contacts-list"></datalist>
+
+  <label for="group-select" class="block text-xs text-[#FAF9F6]/70 mt-3 mb-1">Tipo de mensaje:</label>
+  <select id="group-select" class="w-full px-3 py-2 rounded-lg bg-[#0B132B] border border-[#F4D35E]/40 text-[#FAF9F6] text-sm">
+    <option value="familia">Familia</option>
+    <option value="amigos">Amigos</option>
+    <option value="companeros">Compañeros</option>
+  </select>
+
+  <button id="share-btn" class="mt-4 w-full py-2.5 rounded-lg bg-[#F4D35E] text-[#0B132B] font-semibold text-sm hover:opacity-90 transition-opacity cursor-pointer">
+    Preparar y enviar mensaje
+  </button>
+
+  <p id="copy-status" class="mt-2 text-xs text-center text-[#F4D35E] hidden">
+    ¡Mensaje copiado! Solo pégalo en tu chat.
+  </p>
+</section>
+  </main>
+
+  <!-- Librería GSAP instalada en node_modules -->
+  <script src="./node_modules/gsap/dist/gsap.min.js"></script>
+  <!-- Lógica de animación -->
+  <script src="./js/main.js"></script>
 </body>
 </html>
