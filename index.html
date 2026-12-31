@@ -103,13 +103,13 @@
           multiple
           class="mt-2 w-full text-xs text-[#FAF9F6]/70 file:mr-3 file:rounded-lg file:border-0 file:bg-[#F4D35E] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#0B132B]"
         >
-        <p class="mt-1 text-xs text-[#FAF9F6]/50">Sube hasta 600 fotos JPG, PNG, WebP o GIF por envío; máximo 5 MB en total. Se guardan en Supabase Storage y SafeSearch las revisa antes de publicarlas. Los enlaces externos no se moderan.</p>
+        <p class="mt-1 text-xs text-[#FAF9F6]/50">Sube hasta 600 fotos JPG, PNG, WebP o GIF por envío; máximo 5 MB en total. Cloudinary las almacena y SafeSearch las revisa antes de publicarlas. Los enlaces externos no se moderan.</p>
         <div id="turnstile-container" class="mt-3"></div>
         <button id="upload-photos-btn" class="mt-3 w-full rounded-lg bg-[#F4D35E] px-3 py-2 text-sm font-semibold text-[#0B132B] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
-          Subir fotos a Supabase
+          Subir fotos a Cloudinary
         </button>
         <p id="upload-config-message" class="mt-2 text-xs text-amber-200 hidden" role="status">
-          Configura Supabase y Turnstile en js/supabase-config.js, aplica supabase/setup.sql y despliega la función de revisión para activar las subidas.
+          Configura la URL, anon key y clave de sitio Turnstile en js/supabase-config.js; despliega la función y añade como secretos CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, TURNSTILE_SECRET_KEY, TURNSTILE_HOSTNAME y GOOGLE_VISION_API_KEY.
         </p>
         <p id="upload-status" class="mt-2 text-xs text-[#F4D35E] hidden" role="status" aria-live="polite"></p>
       </section>

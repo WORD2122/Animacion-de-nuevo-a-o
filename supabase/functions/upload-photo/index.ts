@@ -1,6 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const bucket = "feliz-2027-album";
+const cloudinaryFolder = "feliz-2027-album";
 const maxBatchSize = 5 * 1024 * 1024;
 const maxFilesPerRequest = 600;
 const extensions: Record<string, string> = {
@@ -17,6 +15,10 @@ const likelihoodRank: Record<string, number> = {
   LIKELY: 4,
   VERY_LIKELY: 5
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
 
 function corsHeaders(origin: string) {
   return {
@@ -64,6 +66,105 @@ function encodeBase64(bytes: Uint8Array) {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
   }
   return btoa(binary);
+}
+
+async function mapConcurrently<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T, index: number) => Promise<R>
+) {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      results[index] = await mapper(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return results;
+}
+
+async function firmarParametrosCloudinary(params: Record<string, string>, apiSecret: string) {
+  const canonicalParams = Object.entries(params)
+    .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+    .map(([key, value]) => `${key}=${value}`)
+    .join("&");
+  const digest = await crypto.subtle.digest(
+    "SHA-1",
+    new TextEncoder().encode(`${canonicalParams}${apiSecret}`)
+  );
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function subirACloudinary(
+  file: File,
+  cloudName: string,
+  apiKey: string,
+  apiSecret: string
+) {
+  const publicId = `${cloudinaryFolder}/${crypto.randomUUID()}`;
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const signature = await firmarParametrosCloudinary({ public_id: publicId, timestamp }, apiSecret);
+  const formData = new FormData();
+  formData.append("file", file, file.name);
+  formData.append("api_key", apiKey);
+  formData.append("public_id", publicId);
+  formData.append("timestamp", timestamp);
+  formData.append("signature", signature);
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
+    method: "POST",
+    body: formData
+  });
+  let result: unknown;
+  try {
+    result = await response.json();
+  } catch (error) {
+    throw new Error("Cloudinary devolvió una respuesta inválida.");
+  }
+
+  if (
+    !response.ok
+    || !isRecord(result)
+    || typeof result.public_id !== "string"
+    || typeof result.secure_url !== "string"
+  ) {
+    throw new Error(`Cloudinary no pudo guardar una foto (HTTP ${response.status}).`);
+  }
+
+  const secureUrl = new URL(result.secure_url);
+  if (secureUrl.protocol !== "https:" || secureUrl.hostname !== "res.cloudinary.com") {
+    throw new Error("Cloudinary devolvió una dirección de foto inválida.");
+  }
+  return { publicId: result.public_id, url: secureUrl.toString() };
+}
+
+async function eliminarDeCloudinary(
+  publicId: string,
+  cloudName: string,
+  apiKey: string,
+  apiSecret: string
+) {
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const signature = await firmarParametrosCloudinary({ public_id: publicId, timestamp }, apiSecret);
+  const formData = new FormData();
+  formData.append("public_id", publicId);
+  formData.append("api_key", apiKey);
+  formData.append("timestamp", timestamp);
+  formData.append("signature", signature);
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`, {
+    method: "POST",
+    body: formData
+  });
+  if (!response.ok) {
+    throw new Error(`Cloudinary no pudo limpiar una carga parcial (HTTP ${response.status}).`);
+  }
+  const result: unknown = await response.json();
+  if (!isRecord(result) || result.result !== "ok") {
+    throw new Error("Cloudinary no confirmó la limpieza de una carga parcial.");
+  }
 }
 
 async function verifyTurnstile(token: string, secret: string) {
@@ -126,12 +227,13 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Método no permitido." }, 405, origin);
   }
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const cloudinaryCloudName = Deno.env.get("CLOUDINARY_CLOUD_NAME");
+  const cloudinaryApiKey = Deno.env.get("CLOUDINARY_API_KEY");
+  const cloudinaryApiSecret = Deno.env.get("CLOUDINARY_API_SECRET");
   const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
   const visionApiKey = Deno.env.get("GOOGLE_VISION_API_KEY");
-  if (!supabaseUrl || !serviceRoleKey || !turnstileSecret || !visionApiKey) {
-    return jsonResponse({ error: "Falta configurar la revisión segura de fotos." }, 500, origin);
+  if (!cloudinaryCloudName || !cloudinaryApiKey || !cloudinaryApiSecret || !turnstileSecret || !visionApiKey) {
+    return jsonResponse({ error: "Faltan las credenciales de Cloudinary o de la revisión segura." }, 500, origin);
   }
 
   try {
@@ -173,36 +275,60 @@ Deno.serve(async (request) => {
       if (!imageSignatureMatches(file, bytes)) {
         return jsonResponse({ error: "El archivo no coincide con su formato de imagen." }, 415, origin);
       }
-      if (!(await passesSafeSearch(bytes, visionApiKey))) {
-        return jsonResponse({ error: "El filtro rechazó una foto por contenido adulto o sugerente." }, 422, origin);
-      }
       reviewedFiles.push({ file, bytes });
     }
 
-    const supabase = createClient(supabaseUrl, serviceRoleKey);
-    const uploadedPaths: string[] = [];
-    const urls: string[] = [];
-    for (const { file } of reviewedFiles) {
-      const path = `album/${crypto.randomUUID()}.${extensions[file.type]}`;
-      const { error } = await supabase.storage.from(bucket).upload(path, file, {
-        cacheControl: "3600",
-        contentType: file.type,
-        upsert: false
-      });
-      if (error) {
-        if (uploadedPaths.length > 0) {
-          const { error: cleanupError } = await supabase.storage.from(bucket).remove(uploadedPaths);
-          if (cleanupError) {
-            console.error("Could not clean up partial photo upload:", cleanupError.message);
-          }
-        }
-        return jsonResponse({ error: "No se pudieron guardar las fotos aprobadas." }, 502, origin);
-      }
-
-      uploadedPaths.push(path);
-      urls.push(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl);
+    const safetyResults = await mapConcurrently(reviewedFiles, 8, ({ bytes }) =>
+      passesSafeSearch(bytes, visionApiKey)
+    );
+    if (safetyResults.some((passed) => !passed)) {
+      return jsonResponse({ error: "El filtro rechazó una foto por contenido adulto o sugerente." }, 422, origin);
     }
 
+    const uploadedPublicIds: string[] = [];
+    const uploadResults = await mapConcurrently(reviewedFiles, 8, async ({ file }) => {
+      try {
+        const uploaded = await subirACloudinary(
+          file,
+          cloudinaryCloudName,
+          cloudinaryApiKey,
+          cloudinaryApiSecret
+        );
+        return { uploaded };
+      } catch (error) {
+        return { error };
+      }
+    });
+    const uploadedAssets = uploadResults.flatMap((result) => {
+      if (!("uploaded" in result)) {
+        return [];
+      }
+      uploadedPublicIds.push(result.uploaded.publicId);
+      return [result.uploaded];
+    });
+    const uploadFailure = uploadResults.find((result) => "error" in result);
+    if (uploadFailure && "error" in uploadFailure) {
+      for (const publicId of uploadedPublicIds) {
+        try {
+          await eliminarDeCloudinary(
+            publicId,
+            cloudinaryCloudName,
+            cloudinaryApiKey,
+            cloudinaryApiSecret
+          );
+        } catch (cleanupError) {
+          console.error(
+            "Could not clean up partial photo upload:",
+            cleanupError instanceof Error ? cleanupError.message : String(cleanupError)
+          );
+        }
+      }
+      const error = uploadFailure.error;
+      console.error("Cloudinary photo upload failed:", error instanceof Error ? error.message : String(error));
+      return jsonResponse({ error: "No se pudieron guardar las fotos aprobadas en Cloudinary." }, 502, origin);
+    }
+
+    const urls = uploadedAssets.map((asset) => asset.url);
     return jsonResponse({ urls }, 200, origin);
   } catch (error) {
     console.error("Photo upload failed:", error instanceof Error ? error.message : String(error));

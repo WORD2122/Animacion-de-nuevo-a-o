@@ -103,7 +103,6 @@ const uploadConfigMessage = document.getElementById("upload-config-message");
 const uploadStatus = document.getElementById("upload-status");
 const turnstileContainer = document.getElementById("turnstile-container");
 const supabaseConfig = window.SUPABASE_CONFIG || {};
-const supabaseBucket = (supabaseConfig.bucket || "feliz-2027-album").trim();
 const turnstileSiteKey = typeof supabaseConfig.turnstileSiteKey === "string"
   ? supabaseConfig.turnstileSiteKey.trim()
   : "";
@@ -127,7 +126,6 @@ try {
     configuredUrl.protocol === "https:"
     && typeof supabaseConfig.anonKey === "string"
     && supabaseConfig.anonKey.trim()
-    && supabaseBucket
     && turnstileSiteKey
   ) {
     supabaseProjectUrl = configuredUrl.origin;
@@ -433,7 +431,7 @@ async function subirFotos(files) {
   try {
     result = await response.json();
   } catch (error) {
-    throw new Error("Supabase devolvió una respuesta inválida.");
+    throw new Error("El servicio de carga devolvió una respuesta inválida.");
   }
 
   if (!response.ok) {
