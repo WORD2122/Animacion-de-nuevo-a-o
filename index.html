@@ -6,7 +6,7 @@
   <title>El Hilo de Luz — Feliz 2027</title>
   <link rel="stylesheet" href="./css/output.css">
 </head>
-<body class="bg-[#0B132B] text-[#FAF9F6] min-h-screen flex items-center justify-center overflow-hidden relative font-sans">
+<body class="bg-[#0B132B] text-[#FAF9F6] min-h-screen flex items-center justify-center overflow-x-hidden relative font-sans">
 
   <!-- Estrellas sutiles de fondo -->
   <div id="stars-container" class="absolute inset-0 pointer-events-none"></div>
@@ -44,40 +44,61 @@
         Feliz Año Nuevo — [Tu Nombre]
       </p>
       <button id="replay-btn" class="px-5 py-2 rounded-full border border-[#F4D35E]/40 text-xs uppercase tracking-widest text-[#F4D35E] hover:bg-[#F4D35E] hover:text-[#0B132B] transition-colors cursor-pointer">
-        Ver de nuevo
+        Repetir introducción
       </button>
     </div>
-<!-- Panel para ti (se oculta automáticamente cuando alguien abre su enlace personalizado) -->
-<section id="sender-panel" class="mt-10 p-5 rounded-2xl bg-white/5 border border-[#F4D35E]/20 w-full max-w-sm text-left">
-  <h2 class="text-sm uppercase tracking-widest text-[#F4D35E] mb-3 font-medium">
-    Preparar felicitación
-  </h2>
+    <div id="sender-panel" class="mt-10 mb-8 flex flex-col gap-5 w-full max-w-sm text-left">
+      <section id="recipient-section" class="p-5 rounded-2xl bg-white/5 border border-[#F4D35E]/20">
+        <h2 class="text-sm uppercase tracking-widest text-[#F4D35E] mb-3 font-medium">
+          1. Elige a quién felicitar
+        </h2>
 
-  <label for="contact-input" class="block text-xs text-[#FAF9F6]/70 mb-1">Elige un contacto o escribe su nombre:</label>
-  <input
-    id="contact-input"
-    list="contacts-list"
-    type="text"
-    placeholder="Ej: Marta"
-    class="w-full px-3 py-2 rounded-lg bg-[#0B132B] border border-[#F4D35E]/40 text-[#FAF9F6] text-sm focus:outline-none focus:border-[#F4D35E]"
-  >
-  <datalist id="contacts-list"></datalist>
+        <label for="contact-input" class="block text-xs text-[#FAF9F6]/70 mb-1">Selecciona un contacto o escribe su nombre:</label>
+        <input
+          id="contact-input"
+          list="contacts-list"
+          type="text"
+          placeholder="Ej: Marta"
+          class="w-full px-3 py-2 rounded-lg bg-[#0B132B] border border-[#F4D35E]/40 text-[#FAF9F6] text-sm focus:outline-none focus:border-[#F4D35E]"
+        >
+        <datalist id="contacts-list"></datalist>
 
-  <label for="group-select" class="block text-xs text-[#FAF9F6]/70 mt-3 mb-1">Tipo de mensaje:</label>
-  <select id="group-select" class="w-full px-3 py-2 rounded-lg bg-[#0B132B] border border-[#F4D35E]/40 text-[#FAF9F6] text-sm">
-    <option value="familia">Familia</option>
-    <option value="amigos">Amigos</option>
-    <option value="companeros">Compañeros</option>
-  </select>
+        <label for="group-select" class="block text-xs text-[#FAF9F6]/70 mt-3 mb-1">Tipo de mensaje:</label>
+        <select id="group-select" class="w-full px-3 py-2 rounded-lg bg-[#0B132B] border border-[#F4D35E]/40 text-[#FAF9F6] text-sm focus:outline-none focus:border-[#F4D35E]">
+          <option value="familia">Familia</option>
+          <option value="amigos">Amigos</option>
+          <option value="companeros">Compañeros</option>
+        </select>
+      </section>
 
-  <button id="share-btn" class="mt-4 w-full py-2.5 rounded-lg bg-[#F4D35E] text-[#0B132B] font-semibold text-sm hover:opacity-90 transition-opacity cursor-pointer">
-    Preparar y enviar mensaje
-  </button>
+      <section id="message-section" class="p-5 rounded-2xl bg-white/5 border border-[#F4D35E]/20">
+        <h2 class="text-sm uppercase tracking-widest text-[#F4D35E] mb-3 font-medium">
+          2. Tu mensaje
+        </h2>
+        <p id="message-preview" class="min-h-16 text-base leading-relaxed text-[#FAF9F6]"></p>
+        <a id="link-preview" class="mt-2 block break-all text-xs text-[#F4D35E]/80 underline" target="_blank" rel="noopener noreferrer"></a>
 
-  <p id="copy-status" class="mt-2 text-xs text-center text-[#F4D35E] hidden">
-    ¡Mensaje copiado! Solo pégalo en tu chat.
-  </p>
-</section>
+        <label for="animation-select" class="block text-xs text-[#FAF9F6]/70 mt-4 mb-1">Animación del mensaje:</label>
+        <select id="animation-select" class="w-full px-3 py-2 rounded-lg bg-[#0B132B] border border-[#F4D35E]/40 text-[#FAF9F6] text-sm focus:outline-none focus:border-[#F4D35E]">
+          <option value="destello">1. Destello</option>
+          <option value="rebote">2. Rebote</option>
+          <option value="giro">3. Giro</option>
+          <option value="deslizar">4. Deslizar</option>
+          <option value="pulso">5. Pulso</option>
+        </select>
+
+        <button id="replay-preview-btn" class="mt-3 w-full py-2 rounded-lg border border-[#F4D35E]/40 text-xs uppercase tracking-widest text-[#F4D35E] hover:bg-[#F4D35E]/10 transition-colors cursor-pointer">
+          Repetir animación
+        </button>
+        <button id="share-btn" class="mt-3 w-full py-2.5 rounded-lg bg-[#F4D35E] text-[#0B132B] font-semibold text-sm hover:opacity-90 transition-opacity cursor-pointer">
+          Compartir mensaje
+        </button>
+
+        <p id="copy-status" class="mt-2 text-xs text-center text-[#F4D35E] hidden" role="status" aria-live="polite">
+          ¡Mensaje copiado! Solo pégalo en tu chat.
+        </p>
+      </section>
+    </div>
   </main>
 
   <!-- Librería GSAP instalada en node_modules -->

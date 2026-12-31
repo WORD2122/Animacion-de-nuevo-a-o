@@ -34,7 +34,13 @@ tl.to("#intro-text", { opacity: 1, y: -5, duration: 1 })
   .to("#year-old", { opacity: 0.25, scale: 0.85, duration: 0.8 }, "-=0.5")
   .to("#year-new", { opacity: 1, y: -8, scale: 1.05, duration: 1.2, ease: "back.out(1.4)" }, "-=0.6")
   .to("#personal-message", { opacity: 1, y: -4, duration: 1 }, "-=0.4")
-  .to("#footer-block", { opacity: 1, y: -4, duration: 0.9 }, "-=0.3");
+  .to("#footer-block", { opacity: 1, y: -4, duration: 0.9 }, "-=0.3")
+  .fromTo("#recipient-section, #message-section", { opacity: 0, y: 24 }, {
+    opacity: 1,
+    y: 0,
+    duration: 0.7,
+    stagger: 0.18
+  }, "-=0.2");
 
 // 4. Botón para repetir la animación
 document.getElementById("replay-btn").addEventListener("click", () => {
@@ -55,22 +61,49 @@ const plantillas = {
   companeros: (n) => `¡Feliz 2027, ${n}! Gracias por el apoyo este año. Te dejo este saludo animado:`
 };
 
-// Ocultar el panel de envío si la persona ya abrió su enlace personalizado
-const senderPanel = document.getElementById("sender-panel");
-if (nombre && senderPanel) {
-  senderPanel.classList.add("hidden");
-}
-
 // Llenar las sugerencias del buscador con tu lista
 const datalist = document.getElementById("contacts-list");
 const contactInput = document.getElementById("contact-input");
 const groupSelect = document.getElementById("group-select");
+const messagePreview = document.getElementById("message-preview");
+const linkPreview = document.getElementById("link-preview");
+const animationSelect = document.getElementById("animation-select");
 
 misContactos.forEach((c) => {
   const option = document.createElement("option");
   option.value = c.nombre;
   datalist.appendChild(option);
 });
+
+if (nombre) {
+  contactInput.value = nombre;
+}
+
+const contactoInicial = misContactos.find(
+  (contacto) => contacto.nombre.toLowerCase() === contactInput.value.trim().toLowerCase()
+);
+if (contactoInicial) {
+  groupSelect.value = contactoInicial.grupo;
+}
+
+function construirEnlace(persona) {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("nombre", persona);
+  return url.toString();
+}
+
+function actualizarVistaPrevia() {
+  const persona = contactInput.value.trim() || "amigo/a";
+  const mensaje = plantillas[groupSelect.value](persona);
+  const enlace = construirEnlace(persona);
+
+  nameEl.textContent = persona;
+  messagePreview.textContent = mensaje;
+  linkPreview.href = enlace;
+  linkPreview.textContent = enlace;
+}
 
 async function copiarTexto(texto) {
   if (navigator.clipboard && window.isSecureContext) {
@@ -111,6 +144,42 @@ async function copiarYMostrar(texto) {
   }
 }
 
+function animarVistaPrevia() {
+  gsap.killTweensOf(messagePreview);
+  gsap.set(messagePreview, { clearProps: "all" });
+
+  const animaciones = {
+    destello: () => gsap.fromTo(messagePreview,
+      { opacity: 0, scale: 0.82, filter: "blur(8px)" },
+      { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.8, ease: "power2.out" }
+    ),
+    rebote: () => gsap.fromTo(messagePreview,
+      { opacity: 0, y: -48 },
+      { opacity: 1, y: 0, duration: 1, ease: "bounce.out" }
+    ),
+    giro: () => gsap.fromTo(messagePreview,
+      { opacity: 0, rotationY: 90, transformPerspective: 700 },
+      { opacity: 1, rotationY: 0, duration: 0.9, ease: "back.out(1.7)" }
+    ),
+    deslizar: () => gsap.fromTo(messagePreview,
+      { opacity: 0, x: -90 },
+      { opacity: 1, x: 0, duration: 0.8, ease: "power3.out" }
+    ),
+    pulso: () => gsap.fromTo(messagePreview,
+      { opacity: 0, scale: 0.65 },
+      {
+        opacity: 1,
+        scale: 1.08,
+        duration: 0.8,
+        ease: "elastic.out(1, 0.45)",
+        onComplete: () => gsap.set(messagePreview, { scale: 1 })
+      }
+    )
+  };
+
+  animaciones[animationSelect.value]();
+}
+
 // Detectar automáticamente el grupo al escribir un nombre de tu lista
 contactInput.addEventListener("input", () => {
   const encontrado = misContactos.find(
@@ -119,19 +188,27 @@ contactInput.addEventListener("input", () => {
   if (encontrado) {
     groupSelect.value = encontrado.grupo;
   }
+  actualizarVistaPrevia();
+  animarVistaPrevia();
 });
+
+groupSelect.addEventListener("change", () => {
+  actualizarVistaPrevia();
+  animarVistaPrevia();
+});
+
+animationSelect.addEventListener("change", animarVistaPrevia);
+document.getElementById("replay-preview-btn").addEventListener("click", animarVistaPrevia);
+
+actualizarVistaPrevia();
+animarVistaPrevia();
 
 // Botón para compartir o copiar el mensaje con el enlace personalizado
 document.getElementById("share-btn").addEventListener("click", async () => {
   const persona = contactInput.value.trim() || "amigo/a";
   const grupo = groupSelect.value;
 
-  // Construye el enlace único: tusitio/?nombre=Marta
-  const urlPersonalizada = new URL(window.location.href);
-  urlPersonalizada.search = "";
-  urlPersonalizada.hash = "";
-  urlPersonalizada.searchParams.set("nombre", persona);
-  const enlacePersonalizado = urlPersonalizada.toString();
+  const enlacePersonalizado = construirEnlace(persona);
 
   const textoFinal = `${plantillas[grupo](persona)}\n${enlacePersonalizado}`;
 
