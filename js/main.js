@@ -1,6 +1,7 @@
 // 1. Personalizar el nombre automáticamente desde la URL (?nombre=Marta)
 const params = new URLSearchParams(window.location.search);
 const nombre = params.get("nombre");
+const mensajeCompartido = params.get("mensaje");
 const nameEl = document.getElementById("person-name");
 
 if (nombre && nameEl) {
@@ -65,7 +66,9 @@ const plantillas = {
 const datalist = document.getElementById("contacts-list");
 const contactInput = document.getElementById("contact-input");
 const groupSelect = document.getElementById("group-select");
-const messagePreview = document.getElementById("message-preview");
+const messageInput = document.getElementById("message-input");
+const messageError = document.getElementById("message-error");
+const personalMessage = document.getElementById("personal-message");
 const linkPreview = document.getElementById("link-preview");
 const animationSelect = document.getElementById("animation-select");
 const albumInput = document.getElementById("album-input");
@@ -83,12 +86,22 @@ if (nombre) {
 }
 
 albumInput.value = params.get("album") || "";
-
 const contactoInicial = misContactos.find(
   (contacto) => contacto.nombre.toLowerCase() === contactInput.value.trim().toLowerCase()
 );
 if (contactoInicial) {
   groupSelect.value = contactoInicial.grupo;
+}
+
+const grupoCompartido = params.get("grupo");
+if (Object.prototype.hasOwnProperty.call(plantillas, grupoCompartido)) {
+  groupSelect.value = grupoCompartido;
+}
+
+let mensajePersonalizado = mensajeCompartido !== null
+  && mensajeCompartido !== plantillas[groupSelect.value](contactInput.value.trim() || "amigo/a");
+if (mensajeCompartido !== null) {
+  messageInput.value = mensajeCompartido;
 }
 
 function obtenerEnlaceAlbum() {
@@ -112,7 +125,7 @@ function obtenerEnlaceAlbum() {
   }
 }
 
-function construirEnlace(persona, enlaceAlbum) {
+function construirEnlace(persona, enlaceAlbum, mensaje, grupo) {
   const url = new URL(window.location.href);
   url.search = "";
   url.hash = "";
@@ -120,19 +133,28 @@ function construirEnlace(persona, enlaceAlbum) {
   if (enlaceAlbum) {
     url.searchParams.set("album", enlaceAlbum);
   }
+  if (mensaje) {
+    url.searchParams.set("mensaje", mensaje);
+  }
+  url.searchParams.set("grupo", grupo);
   return url.toString();
 }
 
 function actualizarVistaPrevia() {
   const persona = contactInput.value.trim() || "amigo/a";
-  const mensaje = plantillas[groupSelect.value](persona);
+  if (!mensajePersonalizado) {
+    messageInput.value = plantillas[groupSelect.value](persona);
+  }
+  const mensaje = messageInput.value.trim();
   const enlaceAlbum = obtenerEnlaceAlbum();
-  const enlace = construirEnlace(persona, enlaceAlbum || "");
+  const enlace = construirEnlace(persona, enlaceAlbum || "", mensaje, groupSelect.value);
 
   nameEl.textContent = persona;
-  messagePreview.textContent = mensaje;
+  if (mensajeCompartido !== null || mensajePersonalizado) {
+    personalMessage.textContent = mensaje;
+  }
   linkPreview.href = enlace;
-  linkPreview.textContent = enlace;
+  linkPreview.textContent = `Ver felicitación para ${persona}`;
 
   if (enlaceAlbum) {
     albumLink.href = enlaceAlbum;
@@ -183,34 +205,34 @@ async function copiarYMostrar(texto) {
 }
 
 function animarVistaPrevia() {
-  gsap.killTweensOf(messagePreview);
-  gsap.set(messagePreview, { clearProps: "all" });
+  gsap.killTweensOf(messageInput);
+  gsap.set(messageInput, { clearProps: "all" });
 
   const animaciones = {
-    destello: () => gsap.fromTo(messagePreview,
+    destello: () => gsap.fromTo(messageInput,
       { opacity: 0, scale: 0.82, filter: "blur(8px)" },
       { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.8, ease: "power2.out" }
     ),
-    rebote: () => gsap.fromTo(messagePreview,
+    rebote: () => gsap.fromTo(messageInput,
       { opacity: 0, y: -48 },
       { opacity: 1, y: 0, duration: 1, ease: "bounce.out" }
     ),
-    giro: () => gsap.fromTo(messagePreview,
+    giro: () => gsap.fromTo(messageInput,
       { opacity: 0, rotationY: 90, transformPerspective: 700 },
       { opacity: 1, rotationY: 0, duration: 0.9, ease: "back.out(1.7)" }
     ),
-    deslizar: () => gsap.fromTo(messagePreview,
+    deslizar: () => gsap.fromTo(messageInput,
       { opacity: 0, x: -90 },
       { opacity: 1, x: 0, duration: 0.8, ease: "power3.out" }
     ),
-    pulso: () => gsap.fromTo(messagePreview,
+    pulso: () => gsap.fromTo(messageInput,
       { opacity: 0, scale: 0.65 },
       {
         opacity: 1,
         scale: 1.08,
         duration: 0.8,
         ease: "elastic.out(1, 0.45)",
-        onComplete: () => gsap.set(messagePreview, { scale: 1 })
+        onComplete: () => gsap.set(messageInput, { scale: 1 })
       }
     )
   };
@@ -240,28 +262,40 @@ albumInput.addEventListener("input", actualizarVistaPrevia);
 animationSelect.addEventListener("change", animarVistaPrevia);
 document.getElementById("replay-preview-btn").addEventListener("click", animarVistaPrevia);
 
+messageInput.addEventListener("input", () => {
+  mensajePersonalizado = true;
+  messageError.classList.toggle("hidden", Boolean(messageInput.value.trim()));
+  actualizarVistaPrevia();
+});
+
 actualizarVistaPrevia();
 animarVistaPrevia();
 
 // Botón para compartir o copiar el mensaje con el enlace personalizado
 document.getElementById("share-btn").addEventListener("click", async () => {
   const persona = contactInput.value.trim() || "amigo/a";
-  const grupo = groupSelect.value;
+  const mensaje = messageInput.value.trim();
+  if (!mensaje) {
+    messageError.classList.remove("hidden");
+    messageInput.focus();
+    return;
+  }
+
   const enlaceAlbum = obtenerEnlaceAlbum();
   if (enlaceAlbum === null) {
     return;
   }
 
-  const enlacePersonalizado = construirEnlace(persona, enlaceAlbum);
+  const enlacePersonalizado = construirEnlace(persona, enlaceAlbum, mensaje, groupSelect.value);
 
-  const textoFinal = `${plantillas[grupo](persona)}\n${enlacePersonalizado}`;
+  const textoFinal = `${mensaje}\n${enlacePersonalizado}`;
 
   // En móviles abre el menú nativo de compartir; en PC copia el mensaje
   if (navigator.share) {
     try {
       await navigator.share({
         title: "Feliz 2027",
-        text: plantillas[grupo](persona),
+        text: mensaje,
         url: enlacePersonalizado
       });
       mostrarEstado("¡Mensaje compartido!");

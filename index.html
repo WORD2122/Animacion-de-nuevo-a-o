@@ -85,7 +85,9 @@
         <h2 class="text-sm uppercase tracking-widest text-[#F4D35E] mb-3 font-medium">
           2. Tu mensaje
         </h2>
-        <p id="message-preview" class="min-h-16 text-base leading-relaxed text-[#FAF9F6]"></p>
+        <label for="message-input" class="block text-xs text-[#FAF9F6]/70 mb-1">Edita o escribe tu mensaje:</label>
+        <textarea id="message-input" rows="4" class="w-full resize-y rounded-lg border border-[#F4D35E]/30 bg-[#0B132B]/70 p-3 text-base leading-relaxed text-[#FAF9F6] focus:outline-none focus:border-[#F4D35E]"></textarea>
+        <p id="message-error" class="mt-1 text-xs text-red-300 hidden" role="alert">Escribe un mensaje antes de compartir.</p>
         <a id="link-preview" class="mt-2 block break-all text-xs text-[#F4D35E]/80 underline" target="_blank" rel="noopener noreferrer"></a>
         <a id="album-link" class="mt-3 rounded-lg border border-[#F4D35E]/40 px-3 py-2 text-sm text-[#F4D35E] hover:bg-[#F4D35E]/10 transition-colors hidden" target="_blank" rel="noopener noreferrer">
           Abrir álbum de fotos
