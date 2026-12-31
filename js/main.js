@@ -9,16 +9,18 @@ if (nombre && nameEl) {
 
 // 2. Generar estrellas suaves en el fondo
 const starsContainer = document.getElementById("stars-container");
-for (let i = 0; i < 30; i++) {
-  const star = document.createElement("div");
-  star.className = "star absolute rounded-full bg-[#FAF9F6]";
-  const size = Math.random() * 2.5 + 1;
-  star.style.width = `${size}px`;
-  star.style.height = `${size}px`;
-  star.style.top = `${Math.random() * 100}%`;
-  star.style.left = `${Math.random() * 100}%`;
-  star.style.animationDelay = `${Math.random() * 3}s`;
-  starsContainer.appendChild(star);
+if (starsContainer) {
+  for (let i = 0; i < 30; i++) {
+    const star = document.createElement("div");
+    star.className = "star absolute rounded-full bg-[#FAF9F6]";
+    const size = Math.random() * 2.5 + 1;
+    star.style.width = `${size}px`;
+    star.style.height = `${size}px`;
+    star.style.top = `${Math.random() * 100}%`;
+    star.style.left = `${Math.random() * 100}%`;
+    star.style.animationDelay = `${Math.random() * 3}s`;
+    starsContainer.appendChild(star);
+  }
 }
 
 // 3. Línea de tiempo de animación con GSAP
@@ -37,7 +39,9 @@ tl.to("#intro-text", { opacity: 1, y: -5, duration: 1 })
 // 4. Botón para repetir la animación
 document.getElementById("replay-btn").addEventListener("click", () => {
   tl.restart();
-}); // 5. Tus contactos (puedes añadir todos los que quieras)
+});
+
+// 5. Tus contactos (puedes añadir todos los que quieras)
 const misContactos = [
   { nombre: "Marta", grupo: "amigos" },
   { nombre: "Carlos", grupo: "familia" },
@@ -68,6 +72,26 @@ misContactos.forEach((c) => {
   datalist.appendChild(option);
 });
 
+async function copiarTexto(texto) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(texto);
+    return;
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = texto;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  const copiado = document.execCommand("copy");
+  textarea.remove();
+
+  if (!copiado) {
+    throw new Error("No se pudo copiar el mensaje");
+  }
+}
+
 // Detectar automáticamente el grupo al escribir un nombre de tu lista
 contactInput.addEventListener("input", () => {
   const encontrado = misContactos.find(
@@ -84,8 +108,11 @@ document.getElementById("share-btn").addEventListener("click", async () => {
   const grupo = groupSelect.value;
 
   // Construye el enlace único: tusitio/?nombre=Marta
-  const urlBase = window.location.origin + window.location.pathname;
-  const enlacePersonalizado = `${urlBase}?nombre=${encodeURIComponent(persona)}`;
+  const urlPersonalizada = new URL(window.location.href);
+  urlPersonalizada.search = "";
+  urlPersonalizada.hash = "";
+  urlPersonalizada.searchParams.set("nombre", persona);
+  const enlacePersonalizado = urlPersonalizada.toString();
 
   const textoFinal = `${plantillas[grupo](persona)}\n${enlacePersonalizado}`;
 
@@ -98,12 +125,33 @@ document.getElementById("share-btn").addEventListener("click", async () => {
         url: enlacePersonalizado
       });
     } catch (err) {
-      // El usuario cerró el menú de compartir
+      if (err.name !== "AbortError") {
+        try {
+          await copiarTexto(textoFinal);
+          const status = document.getElementById("copy-status");
+          status.textContent = "¡Mensaje copiado! Solo pégalo en tu chat.";
+          status.classList.remove("hidden");
+          setTimeout(() => status.classList.add("hidden"), 3000);
+        } catch (copyError) {
+          const status = document.getElementById("copy-status");
+          status.textContent = "No se pudo copiar el mensaje.";
+          status.classList.remove("hidden");
+          setTimeout(() => status.classList.add("hidden"), 3000);
+        }
+      }
     }
   } else {
-    await navigator.clipboard.writeText(textoFinal);
-    const status = document.getElementById("copy-status");
-    status.classList.remove("hidden");
-    setTimeout(() => status.classList.add("hidden"), 3000);
+    try {
+      await copiarTexto(textoFinal);
+      const status = document.getElementById("copy-status");
+      status.textContent = "¡Mensaje copiado! Solo pégalo en tu chat.";
+      status.classList.remove("hidden");
+      setTimeout(() => status.classList.add("hidden"), 3000);
+    } catch (copyError) {
+      const status = document.getElementById("copy-status");
+      status.textContent = "No se pudo copiar el mensaje.";
+      status.classList.remove("hidden");
+      setTimeout(() => status.classList.add("hidden"), 3000);
+    }
   }
 });
