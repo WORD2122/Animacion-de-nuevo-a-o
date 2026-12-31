@@ -68,6 +68,9 @@ const groupSelect = document.getElementById("group-select");
 const messagePreview = document.getElementById("message-preview");
 const linkPreview = document.getElementById("link-preview");
 const animationSelect = document.getElementById("animation-select");
+const albumInput = document.getElementById("album-input");
+const albumLink = document.getElementById("album-link");
+const albumError = document.getElementById("album-error");
 
 misContactos.forEach((c) => {
   const option = document.createElement("option");
@@ -79,6 +82,8 @@ if (nombre) {
   contactInput.value = nombre;
 }
 
+albumInput.value = params.get("album") || "";
+
 const contactoInicial = misContactos.find(
   (contacto) => contacto.nombre.toLowerCase() === contactInput.value.trim().toLowerCase()
 );
@@ -86,23 +91,56 @@ if (contactoInicial) {
   groupSelect.value = contactoInicial.grupo;
 }
 
-function construirEnlace(persona) {
+function obtenerEnlaceAlbum() {
+  const enlace = albumInput.value.trim();
+  if (!enlace) {
+    albumError.classList.add("hidden");
+    return "";
+  }
+
+  try {
+    const url = new URL(enlace);
+    const dominiosPermitidos = ["photos.app.goo.gl", "photos.google.com"];
+    if (url.protocol !== "https:" || !dominiosPermitidos.includes(url.hostname)) {
+      throw new Error("Enlace de Google Fotos inválido");
+    }
+    albumError.classList.add("hidden");
+    return url.toString();
+  } catch (error) {
+    albumError.classList.remove("hidden");
+    return null;
+  }
+}
+
+function construirEnlace(persona, enlaceAlbum) {
   const url = new URL(window.location.href);
   url.search = "";
   url.hash = "";
   url.searchParams.set("nombre", persona);
+  if (enlaceAlbum) {
+    url.searchParams.set("album", enlaceAlbum);
+  }
   return url.toString();
 }
 
 function actualizarVistaPrevia() {
   const persona = contactInput.value.trim() || "amigo/a";
   const mensaje = plantillas[groupSelect.value](persona);
-  const enlace = construirEnlace(persona);
+  const enlaceAlbum = obtenerEnlaceAlbum();
+  const enlace = construirEnlace(persona, enlaceAlbum || "");
 
   nameEl.textContent = persona;
   messagePreview.textContent = mensaje;
   linkPreview.href = enlace;
   linkPreview.textContent = enlace;
+
+  if (enlaceAlbum) {
+    albumLink.href = enlaceAlbum;
+    albumLink.classList.remove("hidden");
+  } else {
+    albumLink.removeAttribute("href");
+    albumLink.classList.add("hidden");
+  }
 }
 
 async function copiarTexto(texto) {
@@ -197,6 +235,8 @@ groupSelect.addEventListener("change", () => {
   animarVistaPrevia();
 });
 
+albumInput.addEventListener("input", actualizarVistaPrevia);
+
 animationSelect.addEventListener("change", animarVistaPrevia);
 document.getElementById("replay-preview-btn").addEventListener("click", animarVistaPrevia);
 
@@ -207,8 +247,12 @@ animarVistaPrevia();
 document.getElementById("share-btn").addEventListener("click", async () => {
   const persona = contactInput.value.trim() || "amigo/a";
   const grupo = groupSelect.value;
+  const enlaceAlbum = obtenerEnlaceAlbum();
+  if (enlaceAlbum === null) {
+    return;
+  }
 
-  const enlacePersonalizado = construirEnlace(persona);
+  const enlacePersonalizado = construirEnlace(persona, enlaceAlbum);
 
   const textoFinal = `${plantillas[grupo](persona)}\n${enlacePersonalizado}`;
 
