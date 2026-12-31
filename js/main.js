@@ -92,6 +92,25 @@ async function copiarTexto(texto) {
   }
 }
 
+let statusTimeout;
+
+function mostrarEstado(mensaje) {
+  const status = document.getElementById("copy-status");
+  status.textContent = mensaje;
+  status.classList.remove("hidden");
+  clearTimeout(statusTimeout);
+  statusTimeout = setTimeout(() => status.classList.add("hidden"), 3000);
+}
+
+async function copiarYMostrar(texto) {
+  try {
+    await copiarTexto(texto);
+    mostrarEstado("¡Mensaje copiado! Solo pégalo en tu chat.");
+  } catch (error) {
+    mostrarEstado("No se pudo copiar el mensaje.");
+  }
+}
+
 // Detectar automáticamente el grupo al escribir un nombre de tu lista
 contactInput.addEventListener("input", () => {
   const encontrado = misContactos.find(
@@ -124,34 +143,15 @@ document.getElementById("share-btn").addEventListener("click", async () => {
         text: plantillas[grupo](persona),
         url: enlacePersonalizado
       });
-    } catch (err) {
-      if (err.name !== "AbortError") {
-        try {
-          await copiarTexto(textoFinal);
-          const status = document.getElementById("copy-status");
-          status.textContent = "¡Mensaje copiado! Solo pégalo en tu chat.";
-          status.classList.remove("hidden");
-          setTimeout(() => status.classList.add("hidden"), 3000);
-        } catch (copyError) {
-          const status = document.getElementById("copy-status");
-          status.textContent = "No se pudo copiar el mensaje.";
-          status.classList.remove("hidden");
-          setTimeout(() => status.classList.add("hidden"), 3000);
-        }
+      mostrarEstado("¡Mensaje compartido!");
+    } catch (error) {
+      if (error.name === "AbortError") {
+        mostrarEstado("No se compartió el mensaje.");
+      } else {
+        await copiarYMostrar(textoFinal);
       }
     }
   } else {
-    try {
-      await copiarTexto(textoFinal);
-      const status = document.getElementById("copy-status");
-      status.textContent = "¡Mensaje copiado! Solo pégalo en tu chat.";
-      status.classList.remove("hidden");
-      setTimeout(() => status.classList.add("hidden"), 3000);
-    } catch (copyError) {
-      const status = document.getElementById("copy-status");
-      status.textContent = "No se pudo copiar el mensaje.";
-      status.classList.remove("hidden");
-      setTimeout(() => status.classList.add("hidden"), 3000);
-    }
+    await copiarYMostrar(textoFinal);
   }
 });
