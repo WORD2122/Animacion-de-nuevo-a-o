@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const bucket = "feliz-2027-album";
 const maxBatchSize = 5 * 1024 * 1024;
-const maxFilesPerRequest = 10;
+const maxFilesPerRequest = 600;
 const extensions: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -139,7 +139,7 @@ Deno.serve(async (request) => {
     const token = formData.get("turnstileToken");
     const entries = formData.getAll("images");
     if (typeof token !== "string" || entries.length === 0 || entries.length > maxFilesPerRequest) {
-      return jsonResponse({ error: "Selecciona entre 1 y 10 fotos." }, 400, origin);
+      return jsonResponse({ error: "Selecciona entre 1 y 600 fotos." }, 400, origin);
     }
 
     const files = entries.filter((entry): entry is File => entry instanceof File);

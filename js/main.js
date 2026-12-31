@@ -107,6 +107,8 @@ const supabaseBucket = (supabaseConfig.bucket || "feliz-2027-album").trim();
 const turnstileSiteKey = typeof supabaseConfig.turnstileSiteKey === "string"
   ? supabaseConfig.turnstileSiteKey.trim()
   : "";
+const maxAlbumLinks = 600;
+const maxUploadPhotos = 600;
 const maxUploadSize = 5 * 1024 * 1024;
 const fileExtensions = {
   "image/jpeg": "jpg",
@@ -179,6 +181,10 @@ function obtenerEnlacesAlbum() {
   if (enlaces.length === 0) {
     albumError.classList.add("hidden");
     return [];
+  }
+  if (enlaces.length > maxAlbumLinks) {
+    albumError.classList.remove("hidden");
+    return null;
   }
 
   const enlacesValidos = [];
@@ -445,8 +451,13 @@ async function procesarCargaFotos() {
     mostrarEstadoCarga("Selecciona una o más fotos primero.", true);
     return;
   }
-  if (files.length > 10) {
-    mostrarEstadoCarga("Puedes subir hasta 10 fotos por envío.", true);
+  if (files.length > maxUploadPhotos) {
+    mostrarEstadoCarga(`Puedes subir hasta ${maxUploadPhotos} fotos por envío.`, true);
+    return;
+  }
+  const enlacesActuales = albumInput.value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
+  if (enlacesActuales.length + files.length > maxAlbumLinks) {
+    mostrarEstadoCarga(`El álbum admite hasta ${maxAlbumLinks} enlaces en total.`, true);
     return;
   }
   if (!turnstileToken) {
